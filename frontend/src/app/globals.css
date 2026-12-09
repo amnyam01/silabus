@@ -1,26 +1,45 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light dark;
+  --background: #f3f1ea;
+  --foreground: #1f261e;
+  --surface: #fffdf6;
+  --surface-hover: #f2f2e8;
+  --edge: #c5cabd;
+  --muted: #4c574b;
+  --accent: #27573e;
+  --accent-hover: #1d4531;
+  --on-accent: #ffffff;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-edge: var(--edge);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #161d18;
+    --foreground: #edf1e8;
+    --surface: #202a23;
+    --surface-hover: #2b392f;
+    --edge: #526259;
+    --muted: #bbc9bc;
+    --accent: #a7d5aa;
+    --accent-hover: #c3e8be;
+    --on-accent: #152b1c;
   }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }

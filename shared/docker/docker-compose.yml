@@ -1,87 +1,80 @@
-name: silabus
+name: silabus-local
 
 services:
-   ui:
-      container_name: silabus-ui
-      build:
-         context: ../../frontend
-         dockerfile: Dockerfile
-         args:
-            NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
-      restart: unless-stopped
-      env_file:
-         - ../../frontend/.env.local
-      depends_on:
-         api:
-            condition: service_started
-      ports:
-         - '3000:3000'
-      networks:
-         - app-network
+  ui:
+    build: ../../frontend
+    environment:
+      PORT: 3000
+      API_PUBLIC_URL: ${API_PUBLIC_URL:?set API_PUBLIC_URL}
+      API_INTERNAL_URL: http://api:8080
+      AUTH_REGISTRATION_ENABLED: ${AUTH_REGISTRATION_ENABLED:-true}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PORT:?set PORT}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(response => { if (!response.ok) process.exit(1); return response.body.cancel(); }).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 15
 
-   api:
-      container_name: silabus-api
-      build:
-         context: ../../backend
-         dockerfile: Dockerfile
-      restart: unless-stopped
-      env_file:
-         - ../../backend/.env
-      environment:
-         SERVER_PORT: '8080'
-         DB_HOST: db
-         REDIS_ADDR: redis:6379
-         DB_SSLMODE: disable
-      depends_on:
-         db:
-            condition: service_healthy
-         redis:
-            condition: service_healthy
-      ports:
-         - '8080:8080'
-      networks:
-         - app-network
+  api:
+    build: ../../backend
+    environment:
+      SERVER_PORT: 8080
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      GIN_MODE: ${GIN_MODE:-release}
+      BASE_URL: ${BASE_URL:?set BASE_URL}
+      FRONTEND_URL: ${FRONTEND_URL:?set FRONTEND_URL}
+      KEYCLOAK_ISSUER_URL: ${KEYCLOAK_ISSUER_URL:?set KEYCLOAK_ISSUER_URL}
+      KEYCLOAK_BACKCHANNEL_URL: ${KEYCLOAK_BACKCHANNEL_URL:-}
+      KEYCLOAK_LEGACY_REGISTRATION: ${KEYCLOAK_LEGACY_REGISTRATION:-false}
+      AUTH_REGISTRATION_ENABLED: ${AUTH_REGISTRATION_ENABLED:-true}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:?set KEYCLOAK_CLIENT_ID}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?set KEYCLOAK_CLIENT_SECRET}
+      KEYCLOAK_ADMIN_GROUP: ${KEYCLOAK_ADMIN_GROUP:?set KEYCLOAK_ADMIN_GROUP}
+      KEYCLOAK_TEACHER_GROUP: ${KEYCLOAK_TEACHER_GROUP:?set KEYCLOAK_TEACHER_GROUP}
+      KEYCLOAK_STUDENT_GROUP: ${KEYCLOAK_STUDENT_GROUP:?set KEYCLOAK_STUDENT_GROUP}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${SERVER_PORT:?set SERVER_PORT}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 3s
+      timeout: 5s
+      retries: 15
 
-   redis:
-      container_name: silabus-redis
-      image: redis:7-alpine
-      restart: unless-stopped
-      ports:
-         - '6379:6379'
-      volumes:
-         - redis_silabus_data:/data
-      networks:
-         - app-network
-      healthcheck:
-         test: ['CMD', 'redis-cli', 'ping']
-         interval: 10s
-         timeout: 5s
-         retries: 5
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:?set POSTGRES_PORT}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ../atlas/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30
 
-   db:
-      container_name: silabus-db
-      image: postgres:16
-      restart: unless-stopped
-      environment:
-         POSTGRES_USER: admin
-         POSTGRES_PASSWORD: admin
-         POSTGRES_DB: silabus
-      ports:
-         - '5432:5432'
-      volumes:
-         - db_silabus_data:/var/lib/postgresql/data
-      networks:
-         - app-network
-      healthcheck:
-         test: ['CMD-SHELL', 'pg_isready -U admin -d silabus']
-         interval: 10s
-         timeout: 5s
-         retries: 5
-
-networks:
-   app-network:
-      driver: bridge
+  redis:
+    image: redis:7-alpine
+    profiles: ["redis"]
+    volumes:
+      - redis_silabus_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
-   db_silabus_data:
-   redis_silabus_data:
+  redis_silabus_data:
+  postgres-data:
