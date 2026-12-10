@@ -91,11 +91,14 @@ func (client *Client) Exchange(ctx context.Context, code, verifier string) (mode
 	if err != nil {
 		return model.Identity{}, fmt.Errorf("exchange authorization code: %w", err)
 	}
-	if status == http.StatusBadRequest || (status == http.StatusOK && tokens.AccessToken == "") {
-		return model.Identity{}, model.ErrInvalidIdentity
+	if status == http.StatusBadRequest {
+		return model.Identity{}, fmt.Errorf("Keycloak rejected the authorization code: %w", model.ErrInvalidIdentity)
 	}
 	if status != http.StatusOK {
 		return model.Identity{}, fmt.Errorf("exchange authorization code: Keycloak returned HTTP %d", status)
+	}
+	if tokens.AccessToken == "" {
+		return model.Identity{}, fmt.Errorf("Keycloak did not return an access token: %w", model.ErrInvalidIdentity)
 	}
 	return client.introspect(ctx, tokens.AccessToken)
 }
@@ -122,13 +125,18 @@ func (client *Client) introspect(ctx context.Context, token string) (model.Ident
 	if status != http.StatusOK {
 		return model.Identity{}, fmt.Errorf("verify Keycloak access token: Keycloak returned HTTP %d", status)
 	}
-	if !claims.Active || claims.Issuer != client.issuerURL || claims.ClientID != client.clientID {
-		return model.Identity{}, model.ErrInvalidIdentity
+	switch {
+	case !claims.Active:
+		return model.Identity{}, fmt.Errorf("Keycloak access token is inactive: %w", model.ErrInvalidIdentity)
+	case claims.Issuer != client.issuerURL:
+		return model.Identity{}, fmt.Errorf("Keycloak token issuer does not match the configured issuer: %w", model.ErrInvalidIdentity)
+	case claims.ClientID != client.clientID:
+		return model.Identity{}, fmt.Errorf("Keycloak token client ID does not match the configured client: %w", model.ErrInvalidIdentity)
 	}
 
 	var id pgtype.UUID
 	if err := id.Scan(claims.Subject); err != nil || !id.Valid {
-		return model.Identity{}, model.ErrInvalidIdentity
+		return model.Identity{}, fmt.Errorf("Keycloak token target user ID is not a UUID: %w", model.ErrInvalidIdentity)
 	}
 	return model.Identity{
 		ID: id.String(), FullName: claims.FullName, FirstName: claims.FirstName,
