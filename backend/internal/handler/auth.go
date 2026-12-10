@@ -113,6 +113,7 @@ func (auth authHandler) loginError(request *gin.Context, err error) {
 	case errors.Is(err, service.ErrNoAppRole), errors.Is(err, model.ErrUserDisabled):
 		request.JSON(http.StatusForbidden, gin.H{"error": "access denied"})
 	case errors.Is(err, model.ErrInvalidIdentity):
+		log.Printf("complete login: %v", err)
 		request.JSON(http.StatusUnauthorized, gin.H{"error": "identity verification failed"})
 	default:
 		log.Print("complete login: identity provider or database operation failed")
