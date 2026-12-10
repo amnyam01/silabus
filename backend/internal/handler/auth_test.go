@@ -45,7 +45,7 @@ type testSessions struct {
 	users map[[32]byte]model.User
 }
 
-func (sessions testSessions) CreateSession(_ context.Context, user model.User, hash [32]byte, _ time.Time) error {
+func (sessions testSessions) CreateSession(_ context.Context, user model.User, _ []string, hash [32]byte, _ time.Time) error {
 	sessions.users[hash] = user
 	return nil
 }

@@ -47,9 +47,9 @@ type authHandler struct {
 	loginName   string
 }
 
-func RegisterAuth(router *gin.Engine, flow authFlow, sessions authSessions, settings AuthSettings) {
+func newAuthHandler(settings AuthSettings) authHandler {
 	auth := authHandler{
-		flow: flow, settings: settings, secure: strings.HasPrefix(settings.APIOrigin, "https://"),
+		settings: settings, secure: strings.HasPrefix(settings.APIOrigin, "https://"),
 		sessionName: sessionCookie, loginName: loginCookie,
 	}
 	if auth.secure {
@@ -57,6 +57,12 @@ func RegisterAuth(router *gin.Engine, flow authFlow, sessions authSessions, sett
 		auth.loginName = "__Host-" + auth.loginName
 	}
 
+	return auth
+}
+
+func RegisterAuth(router *gin.Engine, flow authFlow, sessions authSessions, settings AuthSettings) {
+	auth := newAuthHandler(settings)
+	auth.flow = flow
 	routes := router.Group("", auth.responseHeaders)
 	routes.GET("/login", auth.startLogin(false))
 	if !settings.DisableRegistration {
