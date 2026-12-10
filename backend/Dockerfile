@@ -6,6 +6,7 @@ RUN go mod download
 
 COPY cmd ./cmd
 COPY internal ./internal
+COPY pkg ./pkg
 RUN CGO_ENABLED=0 go build -trimpath -o /out/silabus ./cmd/api
 
 FROM alpine:3.24

@@ -63,11 +63,18 @@ func registerAuth(router *gin.Engine, pool *pgxpool.Pool, settings config.Keyclo
 		settings.IssuerURL, settings.BackchannelURL, settings.ClientID, settings.ClientSecret, settings.APIOrigin+handler.CallbackPath,
 		settings.LegacyRegistration,
 	)
-	auth := service.NewAuth(provider, repository.NewAuth(pool), service.RoleGroups{
+	auth := service.NewAuth(provider, repository.NewAuth(pool, settings.GroupsRootID != ""), service.RoleGroups{
 		Admin: settings.AdminGroup, Teacher: settings.TeacherGroup, Student: settings.StudentGroup,
 	})
-	handler.RegisterAuth(router, auth, auth, handler.AuthSettings{
+	authSettings := handler.AuthSettings{
 		APIOrigin: settings.APIOrigin, FrontendURL: settings.FrontendURL, LogoutURL: provider.LogoutURL(settings.FrontendURL),
 		DisableRegistration: settings.DisableRegistration,
-	})
+	}
+	handler.RegisterAuth(router, auth, auth, authSettings)
+	groupRepository := repository.NewGroups(pool)
+	handler.RegisterGroups(router, auth, service.NewGroups(groupRepository), authSettings)
+	if settings.GroupsRootID != "" {
+		catalog := service.NewGroupCatalog(provider, groupRepository, settings.GroupsRootID)
+		handler.RegisterGroupSync(router, auth, catalog, authSettings)
+	}
 }

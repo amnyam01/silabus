@@ -7,6 +7,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Keycloak struct {
@@ -19,6 +21,7 @@ type Keycloak struct {
 	AdminGroup          string
 	TeacherGroup        string
 	StudentGroup        string
+	GroupsRootID        string
 	LegacyRegistration  bool
 	DisableRegistration bool
 }
@@ -30,6 +33,7 @@ func loadKeycloak() (*Keycloak, error) {
 		AdminGroup:   os.Getenv("KEYCLOAK_ADMIN_GROUP"),
 		TeacherGroup: os.Getenv("KEYCLOAK_TEACHER_GROUP"),
 		StudentGroup: os.Getenv("KEYCLOAK_STUDENT_GROUP"),
+		GroupsRootID: strings.TrimSpace(os.Getenv("KEYCLOAK_GROUPS_ROOT_ID")),
 	}
 	issuer := os.Getenv("KEYCLOAK_ISSUER_URL")
 	backchannel := os.Getenv("KEYCLOAK_BACKCHANNEL_URL")
@@ -95,6 +99,13 @@ func loadKeycloak() (*Keycloak, error) {
 	if settings.AdminGroup == settings.TeacherGroup || settings.AdminGroup == settings.StudentGroup ||
 		settings.TeacherGroup == settings.StudentGroup {
 		return nil, fmt.Errorf("Keycloak role groups must be distinct")
+	}
+	if settings.GroupsRootID != "" {
+		var rootID pgtype.UUID
+		if err := rootID.Scan(settings.GroupsRootID); err != nil || !rootID.Valid {
+			return nil, fmt.Errorf("KEYCLOAK_GROUPS_ROOT_ID must be a UUID")
+		}
+		settings.GroupsRootID = rootID.String()
 	}
 	return settings, nil
 }

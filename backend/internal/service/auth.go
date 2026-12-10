@@ -27,7 +27,7 @@ type identityProvider interface {
 }
 
 type authRepository interface {
-	CreateSession(ctx context.Context, user model.User, tokenHash [32]byte, expiresAt time.Time) error
+	CreateSession(ctx context.Context, user model.User, groupPaths []string, tokenHash [32]byte, expiresAt time.Time) error
 	FindSessionUser(ctx context.Context, tokenHash [32]byte) (model.User, error)
 	DeleteSession(ctx context.Context, tokenHash [32]byte) error
 }
@@ -87,7 +87,7 @@ func (auth *Auth) CompleteLogin(ctx context.Context, code, verifier string) (str
 		ID: identity.ID, FullName: identity.FullName, FirstName: identity.FirstName,
 		LastName: identity.LastName, Email: identity.Email, Role: role,
 	}
-	if err := auth.sessions.CreateSession(ctx, user, sha256.Sum256([]byte(token)), time.Now().Add(SessionLifetime)); err != nil {
+	if err := auth.sessions.CreateSession(ctx, user, identity.Groups, sha256.Sum256([]byte(token)), time.Now().Add(SessionLifetime)); err != nil {
 		return "", err
 	}
 	return token, nil
